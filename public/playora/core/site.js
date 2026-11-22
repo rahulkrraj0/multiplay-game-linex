@@ -40,6 +40,44 @@ $('jn').onclick=$('jn2').onclick=()=>openRoom('join');
 $('lastRoomRejoin').onclick=rejoinLastRoom;
 $('reconnect').onclick=rejoinLastRoom;
 $('year').textContent=new Date().getFullYear();
+const installButton=$('installApp');
+let installPrompt=null;
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+if(installButton){
+ if(isStandalone()){
+  installButton.hidden=true;
+ }else{
+  installButton.hidden=false;
+  const ua=navigator.userAgent||'';
+  const isIOS=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  installButton.onclick=async()=>{
+   if(installPrompt){
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt=null;
+    installButton.hidden=true;
+    return;
+   }
+   if(isIOS){
+    const url=new URL(location.href);
+    url.searchParams.set('install','1');
+    url.searchParams.set('platform','ios');
+    location.href=url.pathname+url.search;
+    return;
+   }
+   installButton.textContent='Use browser menu → Install app';
+  };
+ }
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  installPrompt=event;
+  if(installButton&&!isStandalone())installButton.hidden=false;
+ });
+ window.addEventListener('appinstalled',()=>{
+  installPrompt=null;
+  if(installButton)installButton.hidden=true;
+ });
+}
 buildCards();filterGames();updateRejoinButton();
 const requestedGame=new URLSearchParams(location.search).get('play');
 if(requestedGame&&Object.hasOwn(GAMES,requestedGame)){history.replaceState(null,'',location.pathname+location.hash);void window.ensurePlayoraGame(requestedGame).then(()=>openRoom(requestedGame)).catch(error=>{console.error('[playora] Could not load requested game:',error);$('playora-boot').textContent='Could not load this game. Check your connection and try again.'})}
