@@ -1,10 +1,14 @@
 import { AdSenseSlot } from "@/components/adsense-slot";
+import { gameGuideEnrichment } from "./game-guide-enrichment";
 import "./seo-pages.css";
 import "./site.css";
 import { canonicalUrl } from "./seo-config";
 
 export type SeoPageId =
+  | "about"
+  | "contact"
   | "privacy-policy"
+  | "terms"
   | "chess"
   | "tic-tac-toe"
   | "snakes-and-ladders"
@@ -1036,6 +1040,61 @@ const GAME_SEO_IDS: GameSeoPageId[] = [
 ];
 
 const pages: Record<SeoPageId, SeoPageContent> = {
+  about: {
+    title: "About GamesLord",
+    description:
+      "Learn about GamesLord, a browser-based collection of free games for solo sessions and online game nights.",
+    intro:
+      "GamesLord is a browser-based game room for quick solo sessions and relaxed games with friends. Choose a classic, learn its rules, or create a lobby and invite your group.",
+    sections: [
+      {
+        heading: "Games designed for a quick start",
+        paragraphs: [
+          "GamesLord brings board, card, puzzle, and arcade-style games together in one place. Games run in a modern browser, and many can be played locally against the computer or with another person sharing a device. Online rooms let a host choose a game and invite others with a link or room code.",
+          "The site is built around casual play: game guides explain the basics, and optional voice, video, and text chat help friends stay connected during a session. You can browse without creating an account or installing a separate game app.",
+        ],
+      },
+      {
+        heading: "Free play and the site operator",
+        paragraphs: [
+          "GamesLord is for entertainment. Card games are free-play experiences: no real money is wagered or paid out, and in-game chips have no cash value. Features and available games may change as the site is maintained.",
+          "The public site name is GamesLord. The operator's contact details are published on the Contact page and in the Privacy Policy when configured for the production deployment.",
+        ],
+      },
+    ],
+    faqs: [],
+    related: [
+      { href: "/#games", label: "Browse GamesLord games" },
+      { href: "/how-to-play", label: "How to play" },
+    ],
+  },
+  contact: {
+    title: "Contact GamesLord",
+    description:
+      "Find the GamesLord site operator and public contact address for support, privacy questions, and site feedback.",
+    intro:
+      "For questions about GamesLord, privacy requests, accessibility, or a problem with the site, use the public contact address below.",
+    sections: [
+      {
+        heading: "Contact the site",
+        paragraphs: [
+          "The public site name is GamesLord. The contact address and operator name are supplied through the production deployment settings so visitors can reach the responsible operator directly.",
+          "Please include the page or game you were using and a short description of the issue. Do not send passwords, payment information, or other sensitive personal details. For privacy requests, identify the request clearly so the operator can respond appropriately.",
+        ],
+      },
+      {
+        heading: "Privacy and advertising questions",
+        paragraphs: [
+          "Use the same published contact address for questions about personal information or advertising. GamesLord does not offer real-money play; game chips are for entertainment and have no cash value.",
+        ],
+      },
+    ],
+    faqs: [],
+    related: [
+      { href: "/privacy-policy", label: "Read the Privacy Policy" },
+      { href: "/terms", label: "Read the Terms of Use" },
+    ],
+  },
   "privacy-policy": {
     title: "Privacy Policy",
     description:
@@ -1080,6 +1139,48 @@ const pages: Record<SeoPageId, SeoPageContent> = {
     ],
     faqs: [],
     related: [],
+  },
+  terms: {
+    title: "Terms of Use",
+    description:
+      "Read the GamesLord terms for browser games, online rooms, acceptable use, and free-play card games.",
+    intro:
+      "These terms describe the basic conditions for using GamesLord games, online rooms, and related features.",
+    sections: [
+      {
+        heading: "Using GamesLord",
+        paragraphs: [
+          "GamesLord provides browser-based games and online features for personal, non-commercial entertainment. You are responsible for using the site lawfully, respecting other players, and keeping any room invitation private if you do not want others to join.",
+          "Do not disrupt the service, attempt to interfere with another player's device or connection, misuse room codes, or use the site to send unlawful, abusive, or infringing material. We may restrict access when needed to protect players or maintain the service.",
+        ],
+      },
+      {
+        heading: "Free play; no real-money gambling",
+        paragraphs: [
+          "GamesLord card games and other games are for free play only. No real money is wagered, won, or paid out. Virtual points, scores, tokens, or chips are for entertainment, have no cash value, and cannot be redeemed or exchanged for money or prizes.",
+          "Game results are not financial advice or a promise of a particular outcome. Play responsibly and take a break whenever you need one.",
+        ],
+      },
+      {
+        heading: "Availability, third parties, and changes",
+        paragraphs: [
+          "Games and online features are provided as available and may be changed, interrupted, or removed. Online play depends on your device, network, browser permissions, and third-party hosting or connection services. Voice and video are optional and require browser permission.",
+          "The site may display third-party advertising if the operator enables it. Third-party services have their own terms and privacy practices. The GamesLord Privacy Policy explains the site's handling of online play, device permissions, and optional advertising.",
+        ],
+      },
+      {
+        heading: "Contact and updates",
+        paragraphs: [
+          "These terms may be updated when the site or its features change. Continued use after an update means you accept the revised terms to the extent allowed by applicable law. Contact the operator through the Contact page with questions about these terms.",
+        ],
+      },
+    ],
+    faqs: [],
+    related: [
+      { href: "/about", label: "About GamesLord" },
+      { href: "/contact", label: "Contact GamesLord" },
+      { href: "/privacy-policy", label: "Read the Privacy Policy" },
+    ],
   },
   chess: {
     title: "Play Chess Online",
@@ -1355,7 +1456,10 @@ const pages: Record<SeoPageId, SeoPageContent> = {
 };
 
 const pagePaths: Record<SeoPageId, string> = {
+  about: "/about",
+  contact: "/contact",
   "privacy-policy": "/privacy-policy",
+  terms: "/terms",
   chess: "/games/chess",
   "tic-tac-toe": "/games/tic-tac-toe",
   "snakes-and-ladders": "/games/snakes-and-ladders",
@@ -1379,7 +1483,15 @@ export function isGameSeoPage(page: string): page is GameSeoPageId {
 }
 
 function getSeoPageContent(page: SeoRoutePageId) {
-  return isGameSeoPage(page) ? gamePages[page] : pages[page];
+  const content = isGameSeoPage(page) ? gamePages[page] : pages[page];
+  if (!Object.hasOwn(gameGuideEnrichment, page)) return content;
+  const enrichment =
+    gameGuideEnrichment[page as keyof typeof gameGuideEnrichment];
+  return {
+    ...content,
+    sections: [...content.sections, ...enrichment.sections],
+    faqs: [...content.faqs, ...enrichment.faqs],
+  };
 }
 
 function getSeoPagePath(page: SeoRoutePageId) {
@@ -1417,10 +1529,25 @@ export function SeoPage({ page }: { page: SeoRoutePageId }) {
   const content = getSeoPageContent(page);
   const pageUrl = canonicalUrl(getSeoPagePath(page));
   const homeUrl = canonicalUrl("/");
-  const siteOperator = import.meta.env.VITE_PUBLIC_SITE_OPERATOR?.trim();
+  const siteOperator = import.meta.env.VITE_PUBLIC_SITE_OPERATOR?.trim() || "GamesLord";
   const privacyEmail = import.meta.env.VITE_PUBLIC_PRIVACY_EMAIL?.trim();
+  const validContactEmail =
+    privacyEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(privacyEmail) ? privacyEmail : null;
   const isGamePage =
     isGameSeoPage(page) || legacyGamePages.includes(page as SeoPageId);
+  const isCardGamePage = [
+    "bluff",
+    "callbreak",
+    "crazyeights",
+    "hearts",
+    "joker-duel",
+    "poker",
+    "rummy",
+    "spades",
+    "teenpatti",
+    "uno",
+  ].includes(page);
+  const showGuideAd = isGamePage || page === "online-multiplayer" || page === "how-to-play";
   const structuredData = pageUrl && homeUrl
     ? [
         {
@@ -1431,8 +1558,8 @@ export function SeoPage({ page }: { page: SeoRoutePageId }) {
             {
               "@type": "ListItem",
               position: 2,
-              name: page === "privacy-policy" ? "Privacy policy" : "Game guides",
-              item: page === "privacy-policy" ? pageUrl : `${homeUrl}#game-guides`,
+              name: isGamePage ? "Game guides" : "Site information",
+              item: isGamePage ? `${homeUrl}#game-guides` : pageUrl,
             },
             { "@type": "ListItem", position: 3, name: content.title, item: pageUrl },
           ],
@@ -1471,9 +1598,9 @@ export function SeoPage({ page }: { page: SeoRoutePageId }) {
         </a>
         <nav aria-label="Main navigation">
           <a href="/#games">Games</a>
-          <a href={page === "privacy-policy" ? "/privacy-policy" : "/#game-guides"}>
-            {page === "privacy-policy" ? "Privacy" : "Guides"}
-          </a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/terms">Terms</a>
           <a href="/online-multiplayer">Online play</a>
         </nav>
         <a className="btn primary" href="/#games">Explore games</a>
@@ -1482,14 +1609,19 @@ export function SeoPage({ page }: { page: SeoRoutePageId }) {
       <main className="seo-main">
         <nav className="seo-breadcrumbs" aria-label="Breadcrumb">
           <a href="/">Home</a><span aria-hidden="true">/</span>
-          {page === "privacy-policy" ? null : <><a href="/#game-guides">Guides</a><span aria-hidden="true">/</span></>}
+          {isGamePage ? <><a href="/#game-guides">Guides</a><span aria-hidden="true">/</span></> : null}
           <span aria-current="page">{content.title}</span>
         </nav>
         <article>
           <header className="seo-hero">
-            <p className="seo-kicker">{page === "privacy-policy" ? "SITE INFORMATION" : "GAMESLORD GUIDE"}</p>
+            <p className="seo-kicker">{isGamePage ? "GAMESLORD GUIDE" : "SITE INFORMATION"}</p>
             <h1>{content.title}</h1>
             <p>{content.intro}</p>
+            {isCardGamePage ? (
+              <p className="free-play-note">
+                Free play only — no real money is wagered or paid out. In-game chips have no cash value.
+              </p>
+            ) : null}
             {page !== "privacy-policy" ? (
               <a className="btn primary" href={content.playHref ?? "/#games"}>
                 {content.playHref ? "Play this game" : "Browse games"} <span aria-hidden="true">↗</span>
@@ -1528,32 +1660,32 @@ export function SeoPage({ page }: { page: SeoRoutePageId }) {
                 ))}
               </section>
             ) : null}
-            {page === "privacy-policy" ? (
+            {page === "about" || page === "contact" || page === "privacy-policy" || page === "terms" ? (
               <section aria-labelledby="privacy-contact-heading">
-                <h2 id="privacy-contact-heading">Site operator and privacy contact</h2>
-                <p>Last updated: October 25, 2026</p>
-                <p>{siteOperator || "The GamesLord site operator has not yet been identified in deployment settings."}</p>
-                {privacyEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(privacyEmail) ? (
+                <h2 id="privacy-contact-heading">Site operator and contact</h2>
+                <p>Site operator: {siteOperator}</p>
+                {validContactEmail ? (
                   <p>
-                    Privacy questions: <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>
+                    Contact and privacy questions: <a href={`mailto:${validContactEmail}`}>{validContactEmail}</a>
                   </p>
                 ) : (
                   <p>
-                    A privacy contact email has not been configured. The site operator should add one before
-                    enabling advertising.
+                    The public contact email has not been configured. The operator should set
+                    VITE_PUBLIC_PRIVACY_EMAIL in the production deployment.
                   </p>
                 )}
+                {page === "privacy-policy" ? <p>Last updated: December 11, 2026</p> : null}
               </section>
             ) : null}
           </div>
-          {page !== "privacy-policy" ? <AdSenseSlot placement="guide" /> : null}
+          {showGuideAd ? <AdSenseSlot placement="guide" /> : null}
         </article>
       </main>
       <footer className="seo-footer">
         <a className="brand" href="/" aria-label="GamesLord home"><img className="brand-mark" src="/playora/logo/gameslord-logo-dark.svg" alt="GamesLord" /></a>
         <p>Free browser games to play solo or with friends.</p>
         <div className="seo-footer-link-groups">
-          <nav aria-label="Site pages"><ul><li><a href="/">Home</a></li><li><a href="/#game-guides">All guides</a></li><li><a href="/how-to-play">How to play</a></li><li><a href="/online-multiplayer">Online multiplayer</a></li><li><a href="/privacy-policy">Privacy policy</a></li></ul></nav>
+          <nav aria-label="Site pages"><ul><li><a href="/">Home</a></li><li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><a href="/terms">Terms of use</a></li><li><a href="/#game-guides">All guides</a></li><li><a href="/how-to-play">How to play</a></li><li><a href="/online-multiplayer">Online multiplayer</a></li><li><a href="/privacy-policy">Privacy policy</a></li></ul></nav>
           <nav aria-label="Game guides"><h2>Game guides</h2><div className="seo-footer-guide-lists">{Array.from({ length: 4 }, (_, column) => <ul key={column}>{gameGuideLinks.filter((_, index) => index % 4 === column).map((item) => <li key={item.href}><a href={item.href}>{item.label.replace(/^Play /, "").replace(/ Online$/, "")}</a></li>)}</ul>)}</div></nav>
         </div>
       </footer>

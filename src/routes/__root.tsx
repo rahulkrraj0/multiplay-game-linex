@@ -10,15 +10,15 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "GameLoard | Free Online Multiplayer Games" },
+      { title: "GamesLord | Free Online Multiplayer Games" },
       {
         name: "description",
         content:
-          "Play free online games on GameLoard with friends. Enjoy multiplayer with free audio and video—no sign-up or download required.",
+          "Play free online games on GamesLord with friends. Enjoy multiplayer with free audio and video—no sign-up or download required.",
       },
-      { name: "application-name", content: "GameLoard" },
-      { property: "og:site_name", content: "GameLoard" },
-      { property: "og:title", content: "GameLoard | Free Online Multiplayer Games" },
+      { name: "application-name", content: "GamesLord" },
+      { property: "og:site_name", content: "GamesLord" },
+      { property: "og:title", content: "GamesLord | Free Online Multiplayer Games" },
       {
         property: "og:description",
         content: "Free online multiplayer games with audio and video. No sign-up required.",

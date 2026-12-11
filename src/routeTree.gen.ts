@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as HowToPlayRouteImport } from './routes/how-to-play'
 import { Route as OnlineMultiplayerRouteImport } from './routes/online-multiplayer'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ApiIceRouteImport } from './routes/api/ice'
 import { Route as ApiRtcRouteImport } from './routes/api/rtc'
 import { Route as GamesGameRouteImport } from './routes/games/$game'
@@ -23,6 +26,16 @@ import { Route as GamesTicTacToeRouteImport } from './routes/games/tic-tac-toe'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HowToPlayRoute = HowToPlayRouteImport.update({
@@ -38,6 +51,11 @@ const OnlineMultiplayerRoute = OnlineMultiplayerRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIceRoute = ApiIceRouteImport.update({
@@ -73,9 +91,12 @@ const GamesTicTacToeRoute = GamesTicTacToeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
   '/how-to-play': typeof HowToPlayRoute
   '/online-multiplayer': typeof OnlineMultiplayerRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/terms': typeof TermsRoute
   '/api/ice': typeof ApiIceRoute
   '/api/rtc': typeof ApiRtcRoute
   '/games/$game': typeof GamesGameRoute
@@ -85,9 +106,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
   '/how-to-play': typeof HowToPlayRoute
   '/online-multiplayer': typeof OnlineMultiplayerRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/terms': typeof TermsRoute
   '/api/ice': typeof ApiIceRoute
   '/api/rtc': typeof ApiRtcRoute
   '/games/$game': typeof GamesGameRoute
@@ -98,9 +122,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/contact': typeof ContactRoute
   '/how-to-play': typeof HowToPlayRoute
   '/online-multiplayer': typeof OnlineMultiplayerRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/terms': typeof TermsRoute
   '/api/ice': typeof ApiIceRoute
   '/api/rtc': typeof ApiRtcRoute
   '/games/$game': typeof GamesGameRoute
@@ -112,9 +139,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
+    | '/contact'
     | '/how-to-play'
     | '/online-multiplayer'
     | '/privacy-policy'
+    | '/terms'
     | '/api/ice'
     | '/api/rtc'
     | '/games/$game'
@@ -124,9 +154,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
+    | '/contact'
     | '/how-to-play'
     | '/online-multiplayer'
     | '/privacy-policy'
+    | '/terms'
     | '/api/ice'
     | '/api/rtc'
     | '/games/$game'
@@ -136,9 +169,12 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
+    | '/contact'
     | '/how-to-play'
     | '/online-multiplayer'
     | '/privacy-policy'
+    | '/terms'
     | '/api/ice'
     | '/api/rtc'
     | '/games/$game'
@@ -149,9 +185,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
+  ContactRoute: typeof ContactRoute
   HowToPlayRoute: typeof HowToPlayRoute
   OnlineMultiplayerRoute: typeof OnlineMultiplayerRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  TermsRoute: typeof TermsRoute
   ApiIceRoute: typeof ApiIceRoute
   ApiRtcRoute: typeof ApiRtcRoute
   GamesGameRoute: typeof GamesGameRoute
@@ -167,6 +206,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/how-to-play': {
@@ -188,6 +241,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ice': {
@@ -237,9 +297,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
+  ContactRoute: ContactRoute,
   HowToPlayRoute: HowToPlayRoute,
   OnlineMultiplayerRoute: OnlineMultiplayerRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
+  TermsRoute: TermsRoute,
   ApiIceRoute: ApiIceRoute,
   ApiRtcRoute: ApiRtcRoute,
   GamesGameRoute: GamesGameRoute,

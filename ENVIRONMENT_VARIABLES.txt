@@ -66,6 +66,11 @@ property in the corresponding webmaster console. They are public verification
 values, not account passwords. After deployment, submit /sitemap.xml in both
 consoles.
 
+Set `VITE_PUBLIC_SITE_OPERATOR` to the operator's public name and
+`VITE_PUBLIC_PRIVACY_EMAIL` to a working mailbox controlled by that operator.
+These values appear on the About, Contact, and Privacy pages. Do not publish a
+placeholder address; verify the mailbox before deploying.
+
 Google AdSense
 --------------
 
@@ -100,10 +105,12 @@ Create responsive display ad units in AdSense and use their numeric slot IDs.
 The publisher ID and slot IDs are public identifiers, not secrets. Do not put
 AdSense account passwords or API credentials in this project.
 
-The app places one optional ad on the homepage and one on informational guide
-pages. It does not place ads on the privacy policy, invitation pages, or in
-game rooms. AdSense must approve the site before ads can serve; the integration
-cannot guarantee approval or earnings. For ads.txt authorization, create
+The app loads the AdSense library in the document head only when the required
+publisher, site, consent, operator, email, and ad-slot settings are configured.
+It places optional ads on the homepage and substantive game/multiplayer guides,
+not on legal pages, invitation pages, or in game rooms. AdSense must approve the
+site before ads can serve; the integration cannot guarantee approval or
+earnings. For ads.txt authorization, create
 `public/ads.txt` with the exact seller line shown in AdSense (typically
 `google.com, pub-<publisher-id>, DIRECT, f08c47fec0942fa0`) and redeploy.
 Follow Google's consent requirements for visitors in regulated regions,

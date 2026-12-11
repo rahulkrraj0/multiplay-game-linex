@@ -66,7 +66,7 @@ export function appNameFromHost(hostHeader) {
     .split(":")[0]
     .toLowerCase();
   if (host === "gameslord.online" || host.endsWith(".gameslord.online")) {
-    return "GameLoard";
+    return "GamesLord";
   }
   if (!host.endsWith(".grok.me")) {
     return DEFAULT_APP_NAME;

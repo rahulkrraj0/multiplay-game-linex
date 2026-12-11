@@ -1,5 +1,8 @@
 const SEO_PATHS = [
   "/",
+  "/about",
+  "/contact",
+  "/terms",
   "/games/chess",
   "/games/tic-tac-toe",
   "/games/snakes-and-ladders",

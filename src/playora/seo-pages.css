@@ -14,6 +14,7 @@
 .seo-article section{padding:28px 0 8px}
 .seo-article h2,.seo-related h2{margin:0 0 14px;font-size:clamp(22px,3vw,28px);line-height:1.2;letter-spacing:-.025em;text-wrap:balance}
 .seo-article p{margin:0 0 16px;color:#c2c9d8;font-size:16px;line-height:1.75}
+.seo-hero .free-play-note{display:inline-block;margin:0 0 18px;padding:10px 14px;border:1px solid #42d9cf55;border-radius:12px;background:#42d9cf12;color:#c6fff7;font-size:14px;font-weight:650;line-height:1.5}
 .seo-faq details{padding:16px 0;border-top:1px solid var(--line)}
 .seo-faq details:last-child{border-bottom:1px solid var(--line)}
 .seo-faq summary{font-size:16px;font-weight:700;cursor:pointer}

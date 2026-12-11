@@ -26,7 +26,7 @@ test("prefers the configured public URL and falls back to Vercel's production ho
 
 test("creates a sitemap and robots policy for the homepage, guides, and all game pages", () => {
   const { sitemap, robots } = createPlayoraSeoArtifacts("https://playora.example");
-  assert.equal((sitemap.match(/<url>/g) ?? []).length, 26);
+  assert.equal((sitemap.match(/<url>/g) ?? []).length, 29);
   for (const slug of [
     "2048",
     "arrows",
@@ -55,5 +55,9 @@ test("creates a sitemap and robots policy for the homepage, guides, and all game
   }
   assert.match(sitemap, /https:\/\/playora\.example\/online-multiplayer/);
   assert.match(sitemap, /https:\/\/playora\.example\/privacy-policy/);
+  assert.match(sitemap, /https:\/\/playora\.example\/about/);
+  assert.match(sitemap, /https:\/\/playora\.example\/contact/);
+  assert.match(sitemap, /https:\/\/playora\.example\/terms/);
+  assert.match(robots, /Sitemap: https:\/\/playora\.example\/sitemap\.xml/);
   assert.match(robots, /^User-agent: \*\nAllow: \/\nSitemap: https:\/\/playora\.example\/sitemap\.xml\n$/);
 });

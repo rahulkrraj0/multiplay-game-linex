@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://gameslord.online/</loc></url>
+  <url><loc>https://gameslord.online/about</loc></url>
+  <url><loc>https://gameslord.online/contact</loc></url>
+  <url><loc>https://gameslord.online/terms</loc></url>
   <url><loc>https://gameslord.online/games/chess</loc></url>
   <url><loc>https://gameslord.online/games/tic-tac-toe</loc></url>
   <url><loc>https://gameslord.online/games/snakes-and-ladders</loc></url>
