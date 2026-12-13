@@ -190,8 +190,7 @@ const CSS = `
   animation:cb-chk .8s ease-in-out infinite alternate}
 .chess-board .sq.champ::before{background:radial-gradient(circle,rgba(255,205,50,.95) 0,rgba(255,205,50,.35) 50%,transparent 75%);
   animation:cb-chk .7s ease-in-out infinite alternate}
-.chess-board .sq.tg::after,.chess-board .sq.cap::after{content:"";position:absolute;pointer-events:none;border-radius:50%;z-index:1;
-  animation:cb-pop .18s ease-out both}
+.chess-board .sq.tg::after,.chess-board .sq.cap::after{content:"";position:absolute;pointer-events:none;border-radius:50%;z-index:1}
 .chess-board .sq.tg::after{width:30%;height:30%;background:rgba(25,35,25,.30)}
 .chess-board .sq.cap::after{width:92%;height:92%;border:calc(var(--cs)*.09) solid rgba(25,35,25,.32)}
 .chess-board .sh{position:absolute;left:20%;width:60%;top:64%;height:20%;border-radius:50%;pointer-events:none;
@@ -736,7 +735,10 @@ const game = {
     const fl = view === 1;                  // Black's view: same squares, shown in reverse order
     const sw = S.sw || 0, pre = preGame();
     const w = colOf(S) === 0, L = S.over || pre ? [] : legal(S);
-    const mine = typeof canAct === "function" ? canAct() : true;
+    const online = typeof ids !== "undefined" && Array.isArray(ids) && ids.length > 0;
+    const mine = online
+      ? seat === 0 && (typeof amHost !== "function" || amHost())
+      : typeof canAct === "function" ? canAct() : true;
     const from = new Set(mine ? L.map(m => m.f) : []);
     const last = S.last, tab = from.size ? Math.min(...from) : -1;
     const wk = kingSq(S.b, true), bk = kingSq(S.b, false);

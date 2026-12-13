@@ -6,7 +6,7 @@ import vm from "node:vm";
 
 const source = readFileSync(join(process.cwd(), "public", "playora", "games", "chess.js"), "utf8");
 
-function createChess(names = ["Alex", "Blair"]) {
+function createChess(names = ["Alex", "Blair"], { online = false, seat = 0, canAct = () => true } = {}) {
   let game;
   const sandbox = {
     document: {
@@ -17,7 +17,10 @@ function createChess(names = ["Alex", "Blair"]) {
       },
     },
     window: { matchMedia: () => ({ matches: true }) },
-    canAct: () => true,
+    canAct,
+    seat,
+    ids: online ? ["host", "guest"] : [],
+    amHost: () => seat === 0,
     nm: (player) => names[player],
     act() {},
     registerGame: (registered) => {
@@ -37,9 +40,34 @@ function createChess(names = ["Alex", "Blair"]) {
   };
 }
 
+test("online Chess shows colour choices only to the host before play", () => {
+  const host = createChess(["Alex", "Blair"], { online: true, seat: 0 });
+  host.state = host.game.init();
+  const hostMarkup = host.game.draw()[0];
+  assert.match(hostMarkup, /data-hc="0"/);
+  assert.match(hostMarkup, /data-hc="1"/);
+
+  const guest = createChess(["Alex", "Blair"], { online: true, seat: 1, canAct: () => false });
+  guest.state = guest.game.init();
+  const guestMarkup = guest.game.draw()[0];
+  assert.match(guestMarkup, /Waiting for the host/);
+  assert.doesNotMatch(guestMarkup, /data-hc="[01]"/);
+
+  host.game.apply({ pick: 1 });
+  assert.equal(host.state.sw, 1);
+  assert.equal(host.state.t, 1);
+  assert.equal(host.state.ready, 1);
+});
+
+test("legal-move highlights do not pop or zoom", () => {
+  assert.match(source, /\.chess-board \.sq\.tg::after,\.chess-board \.sq\.cap::after\{[^}]*border-radius:50%;z-index:1\}/);
+  assert.doesNotMatch(source, /\.chess-board \.sq\.tg::after,\.chess-board \.sq\.cap::after\{[^}]*animation:/);
+});
+
 test("Chess shows White to move first and updates the player marker after each move", () => {
   const chess = createChess();
   chess.state = chess.game.init();
+  chess.state.ready = 1;
 
   let markup = chess.game.draw()[0];
   assert.match(markup, /class="chess-board"/);
