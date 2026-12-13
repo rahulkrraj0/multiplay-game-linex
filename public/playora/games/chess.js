@@ -1,8 +1,12 @@
-// chess: rules + UI, registered with registerGame(). 2 players (seat 0 = White, seat 1 = Black).
+// chess: rules + UI, registered with registerGame(). 2 players.
 // Same conventions as the ludo game: globals S, np, nm(), canAct(), act(), registerGame().
 // Features: full rules (castling, en passant, promotion, check/mate/stalemate, 50-move,
 // repetition, insufficient material), 3D board (CSS perspective, standing pieces, hopping moves, contact shadows),
-// capture effects, keyboard play, and a win celebration (confetti + fireworks + banner).
+// capture effects, keyboard play, host colour choice, and a win celebration (confetti + fireworks + banner).
+// Colours: S.t is the SEAT on turn (what the host expects). S.sw = 1 when the host (seat 0) chose Black, so
+// colour of seat s = s ^ S.sw and colour to move = S.t ^ S.sw. White always moves first: after the host's pick,
+// S.t = S.sw (seat 1 is White when the host took Black). Colours stay with their seat, so a player can only ever
+// move their own pieces, even if the host role moves to someone else.
 // View: every player sees their own side at the bottom. Black's view is the same board turned 180 degrees
 // (squares are re-ordered with CSS `order`, so DOM child index still equals the square index). Purely local, never part of S.
 // 3D: the .cb grid is tilted with rotateX(var(--tilt)); each piece sits in .mv3 > .up, where .up counter-rotates so the
@@ -21,6 +25,8 @@ const DB = D8.filter(d => d[0] && d[1]), DR = D8.filter(d => !(d[0] && d[1]));
 const DN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
 const inb = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 const isW = p => p < "a";
+const colOf = st => st.t ^ (st.sw || 0);          // colour to move: 0 = White, 1 = Black
+const preGame = () => !S.ready && !S.n && !S.over; // host has not chosen a colour yet
 
 // is square s attacked by White (byW) or Black pieces?
 function att(b, s, byW) {
@@ -110,15 +116,15 @@ function mk(b, m) {
 
 const kingSq = (b, w) => b.indexOf(w ? "K" : "k");
 const inCheck = (b, w) => att(b, kingSq(b, w), !w);
-// st = {b, t (0 white / 1 black), cs, ep}
+// st = {b, t (seat on turn), sw (1 = host took Black), cs, ep}
 function legal(st) {
-  const w = st.t === 0;
+  const w = colOf(st) === 0;
   return gen(st.b, w, st.cs, st.ep).filter(m => !inCheck(mk(st.b, m), w));
 }
 
 // position after move m (pure) — also reports capture info
 function next(st, m) {
-  const b = st.b, p = b[m.f], w = st.t === 0;
+  const b = st.b, p = b[m.f], w = colOf(st) === 0;
   const cq = m.ep ? m.t + (w ? 8 : -8) : m.t;
   const cap = b[cq] || "";
   let cs = st.cs;
@@ -127,7 +133,7 @@ function next(st, m) {
   if (p === "k") { rm("k"); rm("q"); }
   [[63, "K"], [56, "Q"], [7, "k"], [0, "q"]].forEach(([sq, ch]) => { if (m.f === sq || m.t === sq) rm(ch); });
   return {
-    b: mk(b, m), t: 1 - st.t, cs, ep: m.dp ? (m.f + m.t) / 2 : -1,
+    b: mk(b, m), t: 1 - st.t, sw: st.sw || 0, cs, ep: m.dp ? (m.f + m.t) / 2 : -1,
     hm: (p.toUpperCase() === "P" || cap) ? 0 : (st.hm || 0) + 1, cap, cq
   };
 }
@@ -152,8 +158,9 @@ const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduce
 // animation there replays (fade from opacity 0) after every move, which shows up as a fade out / fade in each turn.
 // 3D notes: .chess-board must not use overflow/isolation/opacity/filter (they flatten preserve-3d). Pieces are animated on
 // .mv3 (board-plane x/y plus a real Z hop); the upright counter-rotation lives on .up so animations never clobber it.
+// Playable pieces have no hover / selected zoom on purpose: the green square marks the selected piece.
 const CSS = `
-.cb3w{width:100%;height:100%;min-height:0;margin:0 auto;padding:10px clamp(4px,1vw,16px);box-sizing:border-box;
+.cb3w{position:relative;width:100%;height:100%;min-height:0;margin:0 auto;padding:10px clamp(4px,1vw,16px);box-sizing:border-box;
   display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:visible}
 .cb3{--tilt:36deg;--bs:min(98vw,calc(90dvh - 144px),900px);perspective:calc(var(--bs)*2.8);perspective-origin:50% 42%;width:100%;
   margin:calc(var(--bs)*-.06) 0 calc(var(--bs)*-.14);
@@ -188,14 +195,14 @@ const CSS = `
 .chess-board .sq.tg::after{width:30%;height:30%;background:rgba(25,35,25,.30)}
 .chess-board .sq.cap::after{width:92%;height:92%;border:calc(var(--cs)*.09) solid rgba(25,35,25,.32)}
 .chess-board .sh{position:absolute;left:20%;width:60%;top:64%;height:20%;border-radius:50%;pointer-events:none;
-  background:radial-gradient(ellipse at center,rgba(0,0,0,.5) 0,rgba(0,0,0,.22) 55%,transparent 72%);transition:transform .16s ease}
+  background:radial-gradient(ellipse at center,rgba(0,0,0,.5) 0,rgba(0,0,0,.22) 55%,transparent 72%)}
 .chess-board .mv3{position:absolute;inset:0;transform-style:preserve-3d;transform:translateZ(1px);pointer-events:none}
 .chess-board .up{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;
   transform-origin:50% 76%;transform:rotateX(calc(var(--tilt)*-1));transition:transform .45s ease}
 .chess-board .gw .up{pointer-events:none}
 .chess-board .pc{position:relative;z-index:2;font-style:normal;font-weight:400;line-height:1;font-size:calc(var(--cs)*.9);
   font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",serif;pointer-events:none;
-  paint-order:stroke fill;transition:transform .16s ease;will-change:transform}
+  paint-order:stroke fill}
 .chess-board .pc.w{color:#fffdf4;-webkit-text-stroke:calc(var(--cs)*.035) #54452f;
   filter:drop-shadow(0 2px 1px rgba(44,34,22,.55)) drop-shadow(0 5px 3px rgba(0,0,0,.28));
   text-shadow:0 calc(var(--cs)*.018) 0 #e5d8ba,0 calc(var(--cs)*.04) 0 #c9b991,0 calc(var(--cs)*.07) 0 #a18d67,0 calc(var(--cs)*.1) calc(var(--cs)*.05) rgba(0,0,0,.38)}
@@ -203,8 +210,6 @@ const CSS = `
   filter:drop-shadow(0 2px 1px rgba(255,255,255,.14)) drop-shadow(0 5px 3px rgba(0,0,0,.5));
   text-shadow:0 calc(var(--cs)*.018) 0 #526358,0 calc(var(--cs)*.04) 0 #38483e,0 calc(var(--cs)*.07) 0 #26352d,0 calc(var(--cs)*.1) calc(var(--cs)*.05) rgba(0,0,0,.5)}
 .chess-board .sq.mv{cursor:pointer}
-.chess-board .sq.mv:hover .pc,.chess-board .sq.sel .pc{transform:translateY(-7%) scale(1.07)}
-.chess-board .sq.mv:hover .sh,.chess-board .sq.sel .sh{transform:scale(.8)}
 .chess-board .sq:focus-visible{outline:3px solid #111827;outline-offset:-3px;z-index:4}
 .chess-board .rk,.chess-board .fl{position:absolute;font:700 calc(var(--cs)*.17)/1 system-ui,sans-serif;pointer-events:none;opacity:.8;z-index:1}
 .chess-board .rk{top:4%;left:5%}.chess-board .fl{right:5%;bottom:3%}
@@ -223,6 +228,20 @@ const CSS = `
 .cb-pick button:hover,.cb-pick button:focus-visible{background:#f3c969;transform:translateY(-4px)}
 .cb-pick .w{color:#fffdf4;-webkit-text-stroke:1px #2a1d12;paint-order:stroke fill}
 .cb-pick .b{color:#27211d}
+.cb-host{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:12px;
+  background:rgba(8,14,23,.66);border-radius:14px;animation:cb-fade .2s ease both}
+.cb-host>div{max-width:340px;padding:20px 22px;border-radius:18px;background:#f7efe0;color:#2a1d12;text-align:center;
+  font:14px/1.4 system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.cb-host h3{margin:0 0 12px;font-size:18px}
+.cb-host p{margin:12px 0 0;opacity:.75}
+.cb-host-b{display:flex;gap:10px;justify-content:center}
+.cb-host-b button{display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:10px 16px;background:#e6d3ae;
+  color:#2a1d12;font:700 15px/1 system-ui,sans-serif;cursor:pointer}
+.cb-host-b button:hover,.cb-host-b button:focus-visible{background:#f3c969}
+#room .cb-host-b button{width:auto;margin:0}
+.cb-host-b i{font-style:normal;font-size:28px;line-height:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",serif}
+.cb-host-b .w{color:#fffdf4;-webkit-text-stroke:1px #54452f;paint-order:stroke fill}
+.cb-host-b .b{color:#17251f}
 .cb3-ctl{display:flex;gap:8px;justify-content:center;width:max-content;max-width:100%;margin:16px auto 4px;padding:5px;border:1px solid rgba(226,196,126,.16);border-radius:14px;
   background:rgba(8,14,23,.68);position:relative;z-index:2;backdrop-filter:blur(10px)}
 .cb3-ctl button{border:1px solid rgba(226,196,126,.2);border-radius:10px;padding:9px 16px;background:linear-gradient(145deg,#263a32,#18271f);color:#e9dfc6;font:650 13px/1 system-ui,sans-serif;
@@ -307,17 +326,18 @@ function addStyles() {
 /* UI state (local to this client — never part of S)                   */
 /* ------------------------------------------------------------------ */
 let sel = null, pend = null, animN = null, shown = null, kbFocus = null;
-let view = 0;                               // whose side is drawn at the bottom (0 = White, 1 = Black)
+let view = 0;                               // whose COLOUR is drawn at the bottom (0 = White, 1 = Black)
 let tilt = 48;                              // camera tilt in degrees: 0 = straight down (2D-like), ~48 = default, max 70
 const TILT_MAX = 70, TILT_DEFAULT = 48;
 let actSeen = [false, false], waitSeen = [false, false], seenN = 0;   // what this client has been allowed to do, per seat on turn
 
-// Which seat should be at the bottom?
-//  - online: my own seat for the whole game (canAct is true only on my turn, so the other seat is the one waiting)
-//  - vs the bot: the human's seat
+// Which colour should be at the bottom?
+//  - online: the colour of my own seat for the whole game (canAct is true only on my turn, so the other seat is the one waiting)
+//  - vs the bot: the human's colour
 //  - user vs user (one device, canAct is true for both seats): never rotate, the board stays put
+// Seat -> colour is seat ^ S.sw, so if the host chose Black the guest (seat 1) is White and sees White at the bottom.
 // Detected from what canAct() has allowed so far, because the host does not tell us the mode. If the host exposes the
-// mode or the local seat directly, return that here instead.
+// mode or the local seat directly, compute `seat` from that here instead.
 function wantView() {
   if (!S || S.over) return view;
   if (typeof canAct !== "function") return 0;
@@ -325,11 +345,13 @@ function wantView() {
     if (S.n < seenN) { actSeen = [false, false]; waitSeen = [false, false]; }
     seenN = S.n;
   }
+  if (preGame()) { actSeen = [false, false]; waitSeen = [false, false]; }
   const can = canAct();
   (can ? actSeen : waitSeen)[S.t] = true;
   if (actSeen[0] && actSeen[1]) return 0;              // this client moves for BOTH seats = user vs user: never rotate
-  if (!can) return 1 - S.t;                            // someone else is on turn: I am the other seat
-  return S.t === 1 && !waitSeen[0] ? 0 : S.t;          // my turn as Black counts only if I have seen White move (online)
+  const seat = !can ? 1 - S.t                          // someone else is on turn: I am the other seat
+    : (S.t === 1 && !waitSeen[0] ? 0 : S.t);           // my turn as seat 1 counts only if I have seen seat 0 move (online)
+  return seat ^ (S.sw || 0);                           // my seat's colour goes to the bottom
 }
 
 function paint(cb) {
@@ -350,7 +372,7 @@ function closePicker(cb) {
 function showPicker(cb, f, t) {
   closePicker(cb);
   pend = { f, t };
-  const w = S.t === 0, el = document.createElement("div");
+  const w = colOf(S) === 0, el = document.createElement("div");
   el.className = "cb-pick";
   el.innerHTML = "<div role='group' aria-label='Promote to'>" +
     ["Q", "R", "B", "N"].map(k =>
@@ -361,7 +383,7 @@ function showPicker(cb, f, t) {
 }
 
 function onSquare(i, cb) {
-  if (S.over || (typeof canAct === "function" && !canAct())) return;
+  if (S.over || preGame() || (typeof canAct === "function" && !canAct())) return;
   const L = legal(S);
   if (sel !== null) {
     const ms = L.filter(m => m.f === sel && m.t === i);
@@ -373,7 +395,7 @@ function onSquare(i, cb) {
     }
   }
   const p = S.b[i];
-  if (p && isW(p) === (S.t === 0) && L.some(m => m.f === i)) sel = sel === i ? null : i;
+  if (p && isW(p) === (colOf(S) === 0) && L.some(m => m.f === i)) sel = sel === i ? null : i;
   else sel = null;
   paint(cb);
 }
@@ -388,6 +410,11 @@ function setTilt(v) {
 
 document.addEventListener("click", e => {
   if (typeof S === "undefined" || !S || !S.b || !e.target.closest) return;
+  const hb = e.target.closest(".cb-host button[data-hc]");   // host chooses colour (White always moves first)
+  if (hb) {
+    if (preGame() && (typeof canAct !== "function" || canAct())) act({ pick: +hb.dataset.hc });
+    return;
+  }
   const tb = e.target.closest(".cb3-ctl button");
   if (tb) {
     const a = tb.dataset.tilt;
@@ -495,15 +522,16 @@ function closeBanner(now) {
   setTimeout(() => el.remove(), 300);
 }
 
-function celebrate(win, title, sub) {
+// win = winning SEAT (or -1 for a draw); col = winning COLOUR (0 White / 1 Black), used for the banner colours
+function celebrate(win, title, sub, col) {
   if (typeof window.playoraPresentGameResult === "function") {
     window.playoraPresentGameResult({ gameId: "chess", winner: win, outcome: win < 0 ? "draw" : undefined, title, subtitle: sub, message: S && S.msg || sub });
     return;
   }
   closeBanner(true);
   const draw = win < 0;
-  const base = draw ? "#64748b" : win === 0 ? "#e0a800" : "#4b3f72";
-  const dark = draw ? "#334155" : win === 0 ? "#8a6200" : "#2a2145";
+  const base = draw ? "#64748b" : col === 0 ? "#e0a800" : "#4b3f72";
+  const dark = draw ? "#334155" : col === 0 ? "#8a6200" : "#2a2145";
   const el = document.createElement("div");
   el.className = "cbx-win";
   el.setAttribute("role", "dialog");
@@ -616,7 +644,7 @@ function post() {
     if (shown !== key) {
       shown = key;
       const w = S.win;
-      celebrate(w, w < 0 ? "Draw" : `${nm(w)} wins!`, S.msg.replace(/[^\x20-\u024F\u2014\u2013]/g, "").trim());
+      celebrate(w, w < 0 ? "Draw" : `${nm(w)} wins!`, S.msg.replace(/[^\x20-\u024F\u2014\u2013]/g, "").trim(), w < 0 ? -1 : w ^ (S.sw || 0));
     }
   } else if (shown) { shown = null; closeBanner(true); }
 }
@@ -640,24 +668,33 @@ const NMS = ["White", "Black"];
 const game = {
   id: "chess", i: "\u265F\uFE0F", t: "3D Chess", max: 2, cat: "classic strategy", tag: "\u265B Timeless", diff: "Deep to master", art: "art-chess",
   d: "The classic game of kings in 3D. Castling, en passant, promotion — all the rules, for two players. Tilt the camera under the board.",
-  get n() { return NMS; },
-  valid: a => !S.over && Number.isInteger(a.f) && Number.isInteger(a.t) && !!findMove(S, a),
-  init: () => ({ b: startBoard(), t: 0, cs: "KQkq", ep: -1, hm: 0, n: 0, last: null, rep: {}, over: 0 }),
+  // default seat names follow the colours: if the host took Black, seat 0 is "Black" and seat 1 is "White"
+  get n() { let s = 0; try { s = S && S.sw; } catch (e) { /* S not ready yet */ } return s ? ["Black", "White"] : NMS; },
+  valid: a => !S.over && (a.pick !== undefined
+    ? preGame() && (a.pick === 0 || a.pick === 1)
+    : Number.isInteger(a.f) && Number.isInteger(a.t) && !!findMove(S, a)),
+  init: () => ({ b: startBoard(), t: 0, sw: 0, ready: 0, cs: "KQkq", ep: -1, hm: 0, n: 0, last: null, rep: {}, over: 0 }),
   apply(a) {
+    if (a.pick !== undefined) {              // host (seat 0) chooses a colour; White always moves first
+      S.sw = a.pick === 1 ? 1 : 0;
+      S.t = S.sw;                            // seat that plays White moves first
+      S.ready = 1;
+      return;
+    }
     const m = findMove(S, a);
     if (!m) return;
-    const w = S.t === 0, pc = S.b[m.f];
+    const mover = S.t, pc = S.b[m.f];        // mover = seat that is moving
     const nx = next(S, m);
     const last = { f: m.f, t: m.t, pc, cap: nx.cap, cq: nx.cq, p: m.p || "", cs: m.cs || "" };
     if (m.cs) { const h = (m.f >> 3) * 8; last.rk = m.cs === "K" ? [h + 7, h + 5] : [h, h + 3]; }
-    S.b = nx.b; S.t = nx.t; S.cs = nx.cs; S.ep = nx.ep; S.hm = nx.hm; S.n++; S.last = last;
+    S.b = nx.b; S.t = nx.t; S.cs = nx.cs; S.ep = nx.ep; S.hm = nx.hm; S.n++; S.last = last; S.ready = 1;
     const key = S.b.join(",") + "|" + S.t + "|" + S.cs + "|" + S.ep;
     S.rep[key] = (S.rep[key] || 0) + 1;
-    const L = legal(S), chk = inCheck(S.b, S.t === 0);
+    const L = legal(S), chk = inCheck(S.b, colOf(S) === 0);
     S.chk = chk ? 1 : 0;
     if (!L.length) {
       S.over = 1;
-      if (chk) { S.win = w ? 0 : 1; S.msg = `${nm(S.win)} wins by checkmate! \uD83C\uDF89`; }
+      if (chk) { S.win = mover; S.msg = `${nm(S.win)} wins by checkmate! \uD83C\uDF89`; }
       else { S.win = -1; S.msg = "Draw \u2013 stalemate"; }
     } else if (S.hm >= 100) { S.over = 1; S.win = -1; S.msg = "Draw \u2013 fifty-move rule"; }
     else if (S.rep[key] >= 3) { S.over = 1; S.win = -1; S.msg = "Draw \u2013 threefold repetition"; }
@@ -671,25 +708,21 @@ const game = {
     return "move";
   },
   bot() {
+    // plays whichever colour the bot has (seat 1 is Black normally, White if the host chose Black)
     const values = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    const me = colOf(S);
     const evaluate = st => {
+      const moves = legal(st), sc = colOf(st);
+      if (!moves.length) return inCheck(st.b, sc === 0) ? (sc === me ? -10000 : 10000) : 0;
       let score = 0;
-      for (let i = 0; i < st.b.length; i++) {
-        const p = st.b[i];
-        if (!p) continue;
-        const value = values[p.toLowerCase()] || 0;
-        score += p === p.toLowerCase() ? value : -value;
-      }
-      const moves = legal(st);
-      if (!moves.length) return inCheck(st.b, st.t === 0) ? (st.t === 1 ? -10000 : 10000) : 0;
+      for (const p of st.b) if (p) score += (isW(p) === (me === 0) ? 1 : -1) * (values[p.toLowerCase()] || 0);
       return score;
     };
-    const moves = legal(S);
     let best = -Infinity, choices = [];
-    for (const move of moves) {
-      const afterBlack = next(S, move);
-      const replies = legal(afterBlack);
-      const value = replies.length ? Math.min(...replies.map(reply => evaluate(next(afterBlack, reply)))) : evaluate(afterBlack);
+    for (const move of legal(S)) {
+      const after = next(S, move);
+      const replies = legal(after);
+      const value = replies.length ? Math.min(...replies.map(reply => evaluate(next(after, reply)))) : evaluate(after);
       if (value > best) { best = value; choices = [move]; }
       else if (value === best) choices.push(move);
     }
@@ -701,21 +734,23 @@ const game = {
     sel = null; pend = null;
     view = wantView();
     const fl = view === 1;                  // Black's view: same squares, shown in reverse order
-    const w = S.t === 0, L = S.over ? [] : legal(S);
+    const sw = S.sw || 0, pre = preGame();
+    const w = colOf(S) === 0, L = S.over || pre ? [] : legal(S);
     const mine = typeof canAct === "function" ? canAct() : true;
     const from = new Set(mine ? L.map(m => m.f) : []);
     const last = S.last, tab = from.size ? Math.min(...from) : -1;
     const wk = kingSq(S.b, true), bk = kingSq(S.b, false);
+    const wc = S.over && S.win >= 0 ? S.win ^ sw : -1;     // winning COLOUR (S.win is the winning seat)
     let h = `<div class="cb3w"><div class="cb3${tilt <= 4 ? " flat-view" : ""}" style="--tilt:${tilt}deg"><div class="chess-board` + (S.over && S.win >= 0 ? " won" : "") + '" role="grid" aria-label="Chess board"' +
-      (S.over && S.win >= 0 ? ` style="--w:${S.win === 0 ? "#e0a800" : "#4b3f72"}"` : "") + ">";
+      (S.over && S.win >= 0 ? ` style="--w:${wc === 0 ? "#e0a800" : "#4b3f72"}"` : "") + ">";
     for (let i = 0; i < 64; i++) {
       const r = i >> 3, c = i & 7, p = S.b[i];
       let cl = "sq " + ((r + c) % 2 ? "d" : "l");
       if (last && (i === last.f || i === last.t)) cl += " lm";
       if (!S.over && S.chk && i === (w ? wk : bk)) cl += " chk";
       if (S.over && S.win >= 0) {
-        if (i === (S.win === 0 ? wk : bk)) cl += " champ";
-        if (i === (S.win === 0 ? bk : wk)) cl += " fallen";
+        if (i === (wc === 0 ? wk : bk)) cl += " champ";
+        if (i === (wc === 0 ? bk : wk)) cl += " fallen";
       }
       if (from.has(i)) cl += " mv";
       // DOM child index stays = square index (the rest of the file relies on it); only the visual order flips
@@ -726,16 +761,25 @@ const game = {
         (rankHere ? `<span class="rk">${8 - r}</span>` : "") + (fileHere ? `<span class="fl">${FILES[c]}</span>` : "") +
         (p ? `<i class="sh"></i><span class="mv3"><span class="up"><b class="pc ${isW(p) ? "w" : "b"}">${GL[p.toUpperCase()]}</b></span></span>` : "") + "</div>";
     }
-    const status = S.over ? S.msg : `${nm(S.t)} ${S.chk ? "is in check!" : "to move"}${S.last ? " \u2013 last move " + SQN(S.last.f) + "\u2192" + SQN(S.last.t) : ""}`;
+    const status = S.over ? S.msg : pre ? "Host is choosing colours" :
+      `${nm(S.t)} (${NMS[colOf(S)]}) ${S.chk ? "is in check!" : "to move"}${S.last ? " \u2013 last move " + SQN(S.last.f) + "\u2192" + SQN(S.last.t) : ""}`;
     const ctl = '<div class="cb3-ctl" role="group" aria-label="Camera">' +
       '<button type="button" data-tilt="-8" aria-label="Look more from above">\u2B06 Higher</button>' +
       '<button type="button" data-tilt="flat" aria-label="Toggle flat view">2D / 3D</button>' +
       '<button type="button" data-tilt="8" aria-label="Look more from the side">\u2B07 Lower</button></div>';
     const players = '<div class="chess-turns" role="group" aria-label="Players and turns">' +
-      [0, 1].map(player => `<span class="chess-player${S.t === player && !S.over ? " active" : ""}"${S.t === player && !S.over ? ' aria-current="step"' : ""}>` +
-        `<b>${player === 0 ? "White" : "Black"}</b><span>${nm(player)}</span>${S.t === player && !S.over ? "<small>to move</small>" : ""}</span>`).join("") +
-      "</div>";
-    return [h + "</div></div><div class=\"cb3-tools\">" + ctl + players + "</div></div>", status];
+      [0, 1].map(c => {
+        const on = !S.over && !pre && colOf(S) === c;
+        return `<span class="chess-player${on ? " active" : ""}"${on ? ' aria-current="step"' : ""}>` +
+          `<b>${NMS[c]}</b><span>${nm(c ^ sw)}</span>${on ? "<small>to move</small>" : ""}</span>`;
+      }).join("") + "</div>";
+    // host colour choice (only the host sees the buttons; the other player sees a waiting note)
+    const ov = !pre ? "" : mine
+      ? '<div class="cb-host"><div role="group" aria-label="Choose your colour"><h3>Choose your colour</h3><div class="cb-host-b">' +
+        `<button type="button" data-hc="0"><i class="w">${GL.K}</i>White</button><button type="button" data-hc="1"><i class="b">${GL.K}</i>Black</button>` +
+        "</div><p>White always moves first.</p></div></div>"
+      : '<div class="cb-host"><div><h3>Waiting for the host\u2026</h3><p>The host is choosing colours.</p></div></div>';
+    return [h + "</div></div><div class=\"cb3-tools\">" + ctl + players + "</div>" + ov + "</div>", status];
   },
   click() { /* input is handled by the delegated listener above (squares carry data-sq, not data-m) */ }
 };
