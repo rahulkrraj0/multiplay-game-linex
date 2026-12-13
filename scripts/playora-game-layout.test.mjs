@@ -68,6 +68,7 @@ test("standalone games use one full-width, non-scrolling viewport", () => {
   assert.match(gameStyles, /#room\.standalone-game\{overflow:hidden\}/);
   assert.match(gameStyles, /\.standalone-game #gm\{width:100%;height:auto;min-height:0;flex:1;overflow:hidden\}/);
   assert.match(gameStyles, /\.standalone-game-host\{position:absolute;inset:0;overflow:hidden\}/);
+  assert.doesNotMatch(engineSource, /\$\('reconnect'\)/);
 });
 
 test("embedded game shells do not create their own scroll viewport", () => {

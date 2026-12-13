@@ -29,7 +29,7 @@ function openRoom(g){if(GAMES[g]?.catalogOnly){void window.ensurePlayoraGame(g).
  $('bd').classList.remove('embedded-game-board');
  if(g==='join'){$('rt').textContent='Join a game';if(typeof resetJoinScreen==='function')resetJoinScreen();show('net');return}
  pick=g;const x=GAMES[g],max=x.max||2;$('rt').textContent=x.t;
- if(x.standalone){disposeStandaloneGame();$('room').classList.add('standalone-game');$('rx').classList.remove('hide');$('bk').classList.add('hide');$('rs').classList.add('hide');$('reconnect').classList.add('hide');$('dice').classList.add('hide');$('rl').classList.add('hide');$('lg').textContent='';$('st').textContent='';$('bd').innerHTML='<div class="standalone-game-host"></div>';show('gm');const mounted=x.mount($('bd').firstElementChild);if(typeof mounted==='function')activeStandaloneCleanup=mounted;else if(mounted&&typeof mounted.dispose==='function')activeStandaloneCleanup=()=>mounted.dispose();return}
+ if(x.standalone){disposeStandaloneGame();$('room').classList.add('standalone-game');$('rx').classList.remove('hide');$('bk').classList.add('hide');$('rs').classList.add('hide');$('dice').classList.add('hide');$('rl').classList.add('hide');$('lg').textContent='';$('st').textContent='';$('bd').innerHTML='<div class="standalone-game-host"></div>';show('gm');const mounted=x.mount($('bd').firstElementChild);if(typeof mounted==='function')activeStandaloneCleanup=mounted;else if(mounted&&typeof mounted.dispose==='function')activeStandaloneCleanup=()=>mounted.dispose();return}
  disposeStandaloneGame();$('room').classList.remove('standalone-game');
  if(x.hostedUI){$('room').classList.add('embedded-game');$('bd').classList.add('embedded-game-board')}
  if(max===1){begin(g,1);return}
