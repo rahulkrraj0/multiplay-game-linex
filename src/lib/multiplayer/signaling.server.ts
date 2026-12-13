@@ -5,6 +5,7 @@
  * instance can serve any poll. Mount at /api/rtc.
  */
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { dbSource, getSql, type Sql } from "@/lib/db";
 import type { PeerRow, RtcPollResponse, SignalRow } from "./p2p";
 
@@ -20,7 +21,47 @@ const signalSchema = z.object({
   }),
 });
 const leaveSchema = z.object({ op: z.literal("leave"), room: ID, peer: ID });
-const postSchema = z.discriminatedUnion("op", [signalSchema, leaveSchema]);
+const guestIdSchema = z.string().regex(/^[a-f0-9]{16}$/i);
+const reconnectTokenSchema = z.string().regex(/^[a-f0-9]{64}$/i);
+const guestRegisterSchema = z.object({
+  op: z.literal("guest-register"),
+  room: ID,
+  player: guestIdSchema,
+  token: reconnectTokenSchema,
+  seat: z.number().int().min(0).max(31),
+  game: z.string().max(64).default(""),
+});
+const guestRestoreSchema = z.object({
+  op: z.literal("guest-restore"),
+  room: ID,
+  player: guestIdSchema,
+  token: reconnectTokenSchema,
+  seat: z.number().int().min(0).max(31),
+});
+const guestSnapshotSchema = z.object({
+  op: z.literal("guest-snapshot"),
+  room: ID,
+  player: guestIdSchema,
+  token: reconnectTokenSchema,
+  seat: z.number().int().min(0).max(31),
+  version: z.number().int().min(0),
+  state: z.unknown().refine((v) => v !== undefined && JSON.stringify(v).length <= 262_144),
+  playerIds: z.array(ID).max(32).default([]),
+});
+const guestLeaveSchema = z.object({
+  op: z.literal("guest-leave"),
+  room: ID,
+  player: guestIdSchema,
+  token: reconnectTokenSchema,
+});
+const postSchema = z.discriminatedUnion("op", [
+  signalSchema,
+  leaveSchema,
+  guestRegisterSchema,
+  guestRestoreSchema,
+  guestSnapshotSchema,
+  guestLeaveSchema,
+]);
 
 const PEER_TTL_SECONDS = 30;
 const SIGNAL_TTL_SECONDS = 60;
@@ -66,6 +107,29 @@ function ensureSchema(sql: Sql): Promise<void> {
       `CREATE INDEX IF NOT EXISTS webrtc_peers_expiry
          ON webrtc_peers (last_seen)`,
     );
+    await sql.query(
+      `CREATE TABLE IF NOT EXISTS playora_guest_sessions (
+         player_id TEXT PRIMARY KEY,
+         reconnect_token_hash TEXT NOT NULL,
+         room TEXT NOT NULL,
+         seat INTEGER NOT NULL,
+         game TEXT NOT NULL DEFAULT '',
+         state_version BIGINT NOT NULL DEFAULT 0,
+         state_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+         player_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+         disconnected_at TIMESTAMPTZ,
+         expires_at TIMESTAMPTZ NOT NULL,
+         updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+       )`,
+    );
+    await sql.query(
+      `CREATE INDEX IF NOT EXISTS playora_guest_sessions_room
+         ON playora_guest_sessions (room)`,
+    );
+    await sql.query(
+      `CREATE INDEX IF NOT EXISTS playora_guest_sessions_expiry
+         ON playora_guest_sessions (expires_at)`,
+    );
   })().catch((error) => {
     globalRef.__rtcSchemaPromise__ = undefined;
     throw error;
@@ -101,6 +165,7 @@ async function prune(sql: Sql) {
     sql.query(`DELETE FROM webrtc_peers WHERE last_seen < now() - make_interval(secs => $1)`, [
       PEER_TTL_SECONDS,
     ]),
+    sql.query(`DELETE FROM playora_guest_sessions WHERE expires_at < now()`),
   ]);
 }
 
@@ -194,7 +259,76 @@ async function handlePost(request: Request): Promise<Response> {
   const sql = await getSql();
   await ensureSchema(sql);
 
-  if (msg.op === "signal") {
+  if (msg.op === "guest-register") {
+    const tokenHash = createHash("sha256").update(msg.token).digest("hex");
+    await sql.query(
+      `INSERT INTO playora_guest_sessions
+       (player_id, reconnect_token_hash, room, seat, game, expires_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, now() + interval '90 seconds', now())
+       ON CONFLICT (player_id)
+       DO UPDATE SET reconnect_token_hash = EXCLUDED.reconnect_token_hash,
+                     room = EXCLUDED.room,
+                     seat = EXCLUDED.seat,
+                     game = EXCLUDED.game,
+                     disconnected_at = NULL,
+                     expires_at = EXCLUDED.expires_at,
+                     updated_at = now()`,
+      [msg.player, tokenHash, msg.room, msg.seat, msg.game],
+    );
+  } else if (msg.op === "guest-restore") {
+    const tokenHash = createHash("sha256").update(msg.token).digest("hex");
+    const rows = await sql.query<{
+      room: string;
+      seat: number;
+      game: string;
+      state_version: number;
+      state_json: unknown;
+      player_ids: unknown;
+    }>(
+      `UPDATE playora_guest_sessions
+       SET disconnected_at = NULL,
+           expires_at = now() + interval '90 seconds',
+           updated_at = now()
+       WHERE player_id = $1
+         AND reconnect_token_hash = $2
+         AND room = $3
+         AND seat = $4
+         AND expires_at > now()
+       RETURNING room, seat, game, state_version, state_json, player_ids`,
+      [msg.player, tokenHash, msg.room, msg.seat],
+    );
+    if (!rows.length) return json({ error: "expired or invalid guest session" }, 401);
+    return json({ ok: true, session: rows[0] });
+  } else if (msg.op === "guest-snapshot") {
+    const tokenHash = createHash("sha256").update(msg.token).digest("hex");
+    const result = await sql.query(
+      `UPDATE playora_guest_sessions
+       SET state_version = $5,
+           state_json = $6,
+           player_ids = $7,
+           expires_at = now() + interval '90 seconds',
+           updated_at = now()
+       WHERE player_id = $1
+         AND reconnect_token_hash = $2
+         AND room = $3
+         AND seat = $4
+         AND state_version <= $5`,
+      [msg.player, tokenHash, msg.room, msg.seat, msg.version, JSON.stringify(msg.state), JSON.stringify(msg.playerIds)],
+    );
+    void result;
+  } else if (msg.op === "guest-leave") {
+    const tokenHash = createHash("sha256").update(msg.token).digest("hex");
+    await sql.query(
+      `UPDATE playora_guest_sessions
+       SET disconnected_at = now(),
+           expires_at = now() + interval '90 seconds',
+           updated_at = now()
+       WHERE player_id = $1
+         AND reconnect_token_hash = $2
+         AND room = $3`,
+      [msg.player, tokenHash, msg.room],
+    );
+  } else if (msg.op === "signal") {
     await sql.query(
       `INSERT INTO webrtc_signals (room, to_peer, from_peer, kind, payload)
        VALUES ($1, $2, $3, $4, $5)`,

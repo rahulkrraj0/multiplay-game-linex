@@ -26,6 +26,7 @@ const ENGINE_FILES = [
 ];
 
 const RUNTIME_FILES = [
+  "/playora/core/connection-manager.js",
   "/playora/core/net.js",
   "/playora/core/room.js",
   "/playora/core/site.js",

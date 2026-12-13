@@ -37,8 +37,6 @@ function filterGames(){const q=$('search').value.toLowerCase().trim();let n=0;
 $('search').addEventListener('input',filterGames);
 document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeFilter=b.dataset.filter;filterGames()}));
 $('jn').onclick=$('jn2').onclick=()=>openRoom('join');
-$('lastRoomRejoin').onclick=rejoinLastRoom;
-$('reconnect').onclick=rejoinLastRoom;
 $('year').textContent=new Date().getFullYear();
 const installButton=$('installApp');
 let installPrompt=null;

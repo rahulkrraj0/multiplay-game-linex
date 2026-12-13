@@ -599,36 +599,18 @@ async function rejoinLastRoom() {
   $("jid").value = saved.code;
   void joinRoom(saved.code);
 }
-let networkWasOffline = false;
-window.addEventListener("offline", () => {
-  if (!room.code || !ids.length) return;
-  networkWasOffline = true;
-  $("lg").textContent = "Internet connection lost – reconnecting when it returns";
-});
-window.addEventListener("online", () => {
-  if (!networkWasOffline) return;
-  networkWasOffline = false;
-  if (!room.code || !ids.length) return;
-  setTimeout(() => {
-    if (!navigator.onLine) {
-      networkWasOffline = true;
-      return;
-    }
-    if (amHost()) {
-      if (!room.ws) {
-        room.reconnectInPlace = true;
-        $("lg").textContent = "Reconnecting to the room… Your game will stay open.";
-        window.playoraSetReconnectControls(true);
-        void claimRoom();
-      }
-      return;
-    }
-    const saved = readLastRoom();
-    if (saved && saved.code === room.code) {
-      room.rejoinId = saved.playerId;
-      rejoinLastRoom();
-    }
-  }, 500);
+window.PlayoraConnectionManager?.setRecoveryCallback(() => {
+  if (!room.code || !ids.length) return Promise.resolve();
+  if (amHost()) {
+    if (room.ws) return Promise.resolve();
+    room.reconnectInPlace = true;
+    $("lg").textContent = "Reconnecting… Your game will stay open.";
+    return claimRoom();
+  }
+  const saved = readLastRoom();
+  if (!saved || saved.code !== room.code) return Promise.resolve();
+  room.rejoinId = saved.playerId;
+  return joinRoom(saved.code, true);
 });
 
 $("jgo").onclick = () => joinRoom($("jid").value);
