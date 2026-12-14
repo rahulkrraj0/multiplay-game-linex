@@ -59,9 +59,10 @@ test("online Chess shows colour choices only to the host before play", () => {
   assert.equal(host.state.ready, 1);
 });
 
-test("legal-move highlights do not pop or zoom", () => {
+test("legal-move targets stay visible without zooming", () => {
   assert.match(source, /\.chess-board \.sq\.tg::after,\.chess-board \.sq\.cap::after\{[^}]*border-radius:50%;z-index:1\}/);
   assert.doesNotMatch(source, /\.chess-board \.sq\.tg::after,\.chess-board \.sq\.cap::after\{[^}]*animation:/);
+  assert.doesNotMatch(source, /\.chess-board \.sq\.lm|#room\.chess-game \.lm/);
 });
 
 test("Chess shows White to move first and updates the player marker after each move", () => {
@@ -71,17 +72,20 @@ test("Chess shows White to move first and updates the player marker after each m
 
   let markup = chess.game.draw()[0];
   assert.match(markup, /class="chess-board"/);
-  assert.match(source, /\.chess-board\{[^}]*transform-style:preserve-3d/);
+  assert.doesNotMatch(markup, /\blm\b/);
+  assert.match(markup, /class="chess-player active"/);
+  assert.doesNotMatch(source, /perspective:|preserve-3d|data-tilt|cb3-ctl/);
   assert.doesNotMatch(source, /\.cb(?:\s+\.|[:{])/);
   assert.match(
     markup,
     /class="chess-player active" aria-current="step"><b>White<\/b><span>Alex<\/span><small>to move<\/small>/,
   );
   assert.match(markup, /class="chess-player"><b>Black<\/b><span>Blair<\/span><\/span>/);
-  assert.ok(markup.indexOf('class="cb3-ctl"') < markup.indexOf('class="chess-turns"'));
+  assert.match(markup, /class="cb3-tools"><div class="chess-turns"/);
 
   chess.game.apply({ f: 52, t: 36 });
   markup = chess.game.draw()[0];
+  assert.doesNotMatch(markup, /\blm\b/);
   assert.match(markup, /class="chess-player"><b>White<\/b><span>Alex<\/span><\/span>/);
   assert.match(
     markup,
@@ -109,16 +113,10 @@ test("Chess reports move, capture, and check sound events", () => {
   assert.equal(chess.game.soundEvent(), "check");
 });
 
-test("the tilted Chess board fits within narrow mobile viewports", () => {
+test("the flat Chess board fits within narrow mobile viewports", () => {
   assert.match(source, /@media\(max-width:600px\)[\s\S]*?\.cb3\{--bs:min\(86vw,calc\(90dvh - 144px\),560px\)/);
   assert.match(source, /@media\(max-width:600px\)[\s\S]*?\.chess-board\{--bs:min\(86vw,calc\(90dvh - 144px\),560px\)/);
-});
-
-test("the flat Chess board fills mobile width without changing 3D sizing", () => {
-  assert.match(source, /\.cb3\.flat-view\{perspective:none\}/);
-  assert.match(source, /\.cb3\.flat-view \.chess-board\{--bs:min\(100vw,calc\(90dvh - 144px\),560px\);width:min\(100%,var\(--bs\)\)\}/);
-  assert.match(source, /classList\.toggle\("flat-view", tilt <= 4\)/);
-  assert.match(source, /class="cb3\$\{tilt <= 4 \? " flat-view" : ""\}"/);
+  assert.match(source, /\.cb3,\s*\.chess-board\{--bs:min\(84vh,560px,calc\(100vw - 440px\)\)\}/);
 });
 
 test("Chess hides the duplicate room status below its in-game player panel", () => {

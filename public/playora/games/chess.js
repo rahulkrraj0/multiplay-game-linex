@@ -1,7 +1,7 @@
 // chess: rules + UI, registered with registerGame(). 2 players.
 // Same conventions as the ludo game: globals S, np, nm(), canAct(), act(), registerGame().
 // Features: full rules (castling, en passant, promotion, check/mate/stalemate, 50-move,
-// repetition, insufficient material), 3D board (CSS perspective, standing pieces, hopping moves, contact shadows),
+// repetition, insufficient material), flat board, move animations, contact shadows,
 // capture effects, keyboard play, host colour choice, and a win celebration (confetti + fireworks + banner).
 // Colours: S.t is the SEAT on turn (what the host expects). S.sw = 1 when the host (seat 0) chose Black, so
 // colour of seat s = s ^ S.sw and colour to move = S.t ^ S.sw. White always moves first: after the host's pick,
@@ -9,8 +9,7 @@
 // move their own pieces, even if the host role moves to someone else.
 // View: every player sees their own side at the bottom. Black's view is the same board turned 180 degrees
 // (squares are re-ordered with CSS `order`, so DOM child index still equals the square index). Purely local, never part of S.
-// 3D: the .cb grid is tilted with rotateX(var(--tilt)); each piece sits in .mv3 > .up, where .up counter-rotates so the
-// piece stands upright facing the camera. Tilt buttons under the board change --tilt (local only, never part of S).
+// Pieces sit in .mv3 > .up; the wrapper keeps move animations local to each square.
 (() => {
 "use strict";
 
@@ -154,36 +153,25 @@ const FILES = "abcdefgh";
 const SQN = i => FILES[i & 7] + (8 - (i >> 3));
 const reduced = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-// note: .chess-board has no entrance animation on purpose. The host replaces the board element on every draw, so a CSS
-// animation there replays (fade from opacity 0) after every move, which shows up as a fade out / fade in each turn.
-// 3D notes: .chess-board must not use overflow/isolation/opacity/filter (they flatten preserve-3d). Pieces are animated on
-// .mv3 (board-plane x/y plus a real Z hop); the upright counter-rotation lives on .up so animations never clobber it.
+// The host replaces the board element on every draw, so avoid entrance animations that replay after each move.
 // Playable pieces have no hover / selected zoom on purpose: the green square marks the selected piece.
 const CSS = `
 .cb3w{position:relative;width:100%;height:100%;min-height:0;margin:0 auto;padding:10px clamp(4px,1vw,16px);box-sizing:border-box;
   display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:visible}
-.cb3{--tilt:36deg;--bs:min(98vw,calc(90dvh - 144px),900px);perspective:calc(var(--bs)*2.8);perspective-origin:50% 42%;width:100%;
-  margin:calc(var(--bs)*-.06) 0 calc(var(--bs)*-.14);
-  margin:calc(var(--bs)*((1 - cos(var(--tilt)))/-2 + sin(var(--tilt))*.11)) 0 calc(var(--bs)*((1 - cos(var(--tilt)))/-2 + .02));
-  transition:margin .45s ease}
-.chess-board{--bs:min(98vw,calc(90dvh - 144px),900px);--cs:calc((var(--bs) - 20px)/8);position:relative;display:grid;
+.cb3{--bs:min(98vw,calc(90dvh - 144px),560px);width:100%;margin:0}
+.chess-board{--bs:min(98vw,calc(90dvh - 144px),560px);--cs:calc((var(--bs) - 20px)/8);position:relative;display:grid;
   grid-template:repeat(8,1fr)/repeat(8,1fr);width:var(--bs);aspect-ratio:1/1;margin:0 auto;box-sizing:border-box;
   border:10px solid #26342d;border-radius:10px;
-  transform-style:preserve-3d;transform:rotateX(var(--tilt));transition:transform .45s ease;
   box-shadow:0 0 0 1px #e1c47e88,0 0 0 4px #17231e,0 0 0 6px #b99755aa,0 20px 46px rgba(0,0,0,.48),inset 0 0 0 2px #e9d39b55}
-.chess-board::before{content:"";position:absolute;left:-10px;right:-10px;top:calc(100% + 10px);height:calc(var(--cs)*.34);
-  transform-origin:50% 0;transform:rotateX(-90deg);background:linear-gradient(#35473b,#17231e);border-radius:0 0 8px 8px;pointer-events:none}
 .chess-board::after{content:"";position:absolute;inset:-10px;background:rgba(4,10,8,.56);filter:blur(18px);
-  transform:translateZ(calc(var(--cs)*-.45));pointer-events:none}
+  pointer-events:none}
 .chess-board .sq{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;
-  user-select:none;-webkit-tap-highlight-color:transparent;transform-style:preserve-3d;transform:translateZ(.5px)}
+  user-select:none;-webkit-tap-highlight-color:transparent}
 .chess-board .sq.l{background:linear-gradient(145deg,#f2e7ca,#d9c8a4)}
 .chess-board .sq.d{background:linear-gradient(145deg,#47705c,#254837)}
 .chess-board .sq::before{content:"";position:absolute;inset:0;pointer-events:none}
 .chess-board .sq.l::before{background:linear-gradient(135deg,rgba(255,255,255,.16),transparent 48%,rgba(91,67,37,.08))}
 .chess-board .sq.d::before{background:linear-gradient(135deg,rgba(255,255,255,.12),transparent 48%,rgba(0,0,0,.17))}
-.chess-board .sq.lm::before{background:rgba(255,214,10,.40)}
-#room.chess-game .lm{background-image:linear-gradient(rgba(255,214,0,.42),rgba(255,214,0,.42))}
 #room.chess-game .kc{background-image:radial-gradient(circle,rgba(230,40,40,.85) 0,rgba(230,40,40,.15) 70%)}
 .chess-board .sq.sel::before{background:rgba(70,190,110,.55)}
 .chess-board .sq.chk::before{background:radial-gradient(circle,rgba(255,40,40,.9) 0,rgba(255,40,40,.4) 45%,transparent 72%);
@@ -195,9 +183,8 @@ const CSS = `
 .chess-board .sq.cap::after{width:92%;height:92%;border:calc(var(--cs)*.09) solid rgba(25,35,25,.32)}
 .chess-board .sh{position:absolute;left:20%;width:60%;top:64%;height:20%;border-radius:50%;pointer-events:none;
   background:radial-gradient(ellipse at center,rgba(0,0,0,.5) 0,rgba(0,0,0,.22) 55%,transparent 72%)}
-.chess-board .mv3{position:absolute;inset:0;transform-style:preserve-3d;transform:translateZ(1px);pointer-events:none}
-.chess-board .up{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;
-  transform-origin:50% 76%;transform:rotateX(calc(var(--tilt)*-1));transition:transform .45s ease}
+.chess-board .mv3{position:absolute;inset:0;pointer-events:none}
+.chess-board .up{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto}
 .chess-board .gw .up{pointer-events:none}
 .chess-board .pc{position:relative;z-index:2;font-style:normal;font-weight:400;line-height:1;font-size:calc(var(--cs)*.9);
   font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",serif;pointer-events:none;
@@ -219,7 +206,7 @@ const CSS = `
 .chess-board .rip{position:absolute;z-index:5;width:100%;height:100%;border-radius:50%;pointer-events:none;
   border:calc(var(--cs)*.06) solid rgba(255,255,255,.9)}
 .cb-pick{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
-  background:rgba(15,23,42,.55);animation:cb-fade .2s ease both;transform:translateZ(calc(var(--cs)*2.4))}
+  background:rgba(15,23,42,.55);animation:cb-fade .2s ease both}
 .cb-pick>div{display:flex;gap:6px;padding:10px;border-radius:16px;background:#f7efe0;animation:cb-pop .25s cubic-bezier(.2,1.4,.3,1) both}
 .cb-pick button{border:0;border-radius:12px;background:#e6d3ae;width:calc(var(--cs)*1.05);height:calc(var(--cs)*1.05);
   font-size:calc(var(--cs)*.8);line-height:1;cursor:pointer;transition:transform .15s,background .15s;
@@ -241,11 +228,6 @@ const CSS = `
 .cb-host-b i{font-style:normal;font-size:28px;line-height:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols","DejaVu Sans",serif}
 .cb-host-b .w{color:#fffdf4;-webkit-text-stroke:1px #54452f;paint-order:stroke fill}
 .cb-host-b .b{color:#17251f}
-.cb3-ctl{display:flex;gap:8px;justify-content:center;width:max-content;max-width:100%;margin:16px auto 4px;padding:5px;border:1px solid rgba(226,196,126,.16);border-radius:14px;
-  background:rgba(8,14,23,.68);position:relative;z-index:2;backdrop-filter:blur(10px)}
-.cb3-ctl button{border:1px solid rgba(226,196,126,.2);border-radius:10px;padding:9px 16px;background:linear-gradient(145deg,#263a32,#18271f);color:#e9dfc6;font:650 13px/1 system-ui,sans-serif;
-  cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .15s,background .15s}
-.cb3-ctl button:hover,.cb3-ctl button:focus-visible{background:linear-gradient(145deg,#3b5949,#284331);border-color:#d6b56c;transform:translateY(-1px)}
 .chess-turns{display:flex;justify-content:space-between;gap:12px;width:min(94vw,560px);margin:12px auto 0;padding:12px 16px;border:1px solid rgba(226,196,126,.14);border-radius:16px;
   background:linear-gradient(145deg,rgba(28,40,52,.94),rgba(17,26,38,.96));box-shadow:0 10px 24px rgba(0,0,0,.18);font:14px/1.3 system-ui,sans-serif}
 .chess-player{display:flex;align-items:baseline;gap:6px;min-width:0}
@@ -255,28 +237,20 @@ const CSS = `
 .chess-player.active::before{content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#c9a95d;box-shadow:0 0 10px #d8b963;align-self:center}
 #room .chess-board .sq.l{background:linear-gradient(145deg,#f2e7ca,#d9c8a4)}
 #room .chess-board .sq.d{background:linear-gradient(145deg,#47705c,#254837)}
-#room .cb3-ctl button{width:auto;margin:0;padding:9px 16px;border:1px solid rgba(226,196,126,.2);border-radius:10px;background:linear-gradient(145deg,#263a32,#18271f);color:#e9dfc6;font:650 13px/1 system-ui,sans-serif}
-#room .cb3-ctl button:hover,#room .cb3-ctl button:focus-visible{background:linear-gradient(145deg,#3b5949,#284331);border-color:#d6b56c}
 #room .cb-pick button{width:calc(var(--cs)*1.05);height:calc(var(--cs)*1.05);margin:0;padding:0;border:0;border-radius:12px;background:#e6d3ae}
 @media(min-width:900px){
-  .cb3w{--bs:min(84vh,760px,calc(100vw - 440px));display:grid;grid-template-columns:minmax(0,var(--bs)) minmax(180px,260px);
+  .cb3w{--bs:min(84vh,560px,calc(100vw - 440px));display:grid;grid-template-columns:minmax(0,var(--bs)) minmax(180px,260px);
     grid-template-rows:minmax(0,1fr);column-gap:clamp(48px,5vw,72px);justify-content:center;align-content:center;align-items:center}
-  .cb3,.chess-board{--bs:min(84vh,760px,calc(100vw - 440px))}
+  .cb3,.chess-board{--bs:min(84vh,560px,calc(100vw - 440px))}
   .cb3{grid-column:1;grid-row:1;width:var(--bs);margin-left:0;margin-right:0}
   .cb3-tools{grid-column:2;grid-row:1;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:14px}
-  .cb3-ctl{flex-direction:column;width:100%;margin:0}
-  #room .cb3-ctl button{width:100%}
   .chess-turns{width:100%;margin:0;flex-direction:column;gap:10px}
   .chess-player{flex-wrap:wrap}
 }
 @media(max-width:600px){.cb3w{width:100%;height:100%;min-height:0;margin:0;padding:6px 0;border:0;border-radius:0;background:none;box-shadow:none}
-  .cb3{--bs:min(86vw,calc(90dvh - 144px),560px);perspective:calc(var(--bs)*3.2);perspective-origin:50% 44%}
-  .cb3.flat-view{perspective:none}
-  .cb3.flat-view .chess-board{--bs:min(100vw,calc(90dvh - 144px),560px);width:min(100%,var(--bs))}
+  .cb3{--bs:min(86vw,calc(90dvh - 144px),560px)}
+  .cb3 .chess-board{--bs:min(86vw,calc(90dvh - 144px),560px);width:min(100%,var(--bs))}
   .chess-board{--bs:min(86vw,calc(90dvh - 144px),560px);border-width:7px;border-radius:8px;--cs:calc((var(--bs) - 14px)/8)}
-  .chess-board::before{left:-7px;right:-7px;top:calc(100% + 7px)}
-  .cb3-ctl{gap:4px;margin-top:10px;padding:4px}
-  #room .cb3-ctl button{padding:8px 9px;font-size:12px}
   .chess-turns{width:min(100%,560px);margin-top:8px;padding:10px 12px;font-size:12px}
   .chess-player{gap:4px}.chess-player small{font-size:10px}}
 @media(max-height:520px) and (orientation:landscape){.cb3w{height:100%;min-height:0}}
@@ -310,7 +284,7 @@ const CSS = `
 @keyframes cb-cardout{to{opacity:0;transform:translateY(20px) scale(.9)}}
 @keyframes cb-ic{from{transform:rotate(-8deg) scale(1)}to{transform:rotate(8deg) scale(1.12)}}
 @keyframes cb-shine{from{background-position:0 0}to{background-position:-240% 0}}
-@media (max-width:480px){.chess-board{border-width:6px;border-radius:6px;--cs:calc((var(--bs) - 12px)/8)}.chess-board::before{left:-6px;right:-6px;top:calc(100% + 6px)}.chess-board::after{inset:-6px}}
+@media (max-width:480px){.chess-board{border-width:6px;border-radius:6px;--cs:calc((var(--bs) - 12px)/8)}.chess-board::after{inset:-6px}}
 @media (prefers-reduced-motion:reduce){.chess-board,.chess-board *,.cb3,.cbx-win *{animation:none!important;transition:none!important}}
 `;
 function addStyles() {
@@ -326,8 +300,6 @@ function addStyles() {
 /* ------------------------------------------------------------------ */
 let sel = null, pend = null, animN = null, shown = null, kbFocus = null;
 let view = 0;                               // whose COLOUR is drawn at the bottom (0 = White, 1 = Black)
-let tilt = 48;                              // camera tilt in degrees: 0 = straight down (2D-like), ~48 = default, max 70
-const TILT_MAX = 70, TILT_DEFAULT = 48;
 let actSeen = [false, false], waitSeen = [false, false], seenN = 0;   // what this client has been allowed to do, per seat on turn
 
 // Which colour should be at the bottom?
@@ -399,26 +371,11 @@ function onSquare(i, cb) {
   paint(cb);
 }
 
-function setTilt(v) {
-  tilt = Math.max(0, Math.min(TILT_MAX, v));
-  document.querySelectorAll(".cb3").forEach(el => {
-    el.style.setProperty("--tilt", tilt + "deg");
-    el.classList.toggle("flat-view", tilt <= 4);
-  });
-}
-
 document.addEventListener("click", e => {
   if (typeof S === "undefined" || !S || !S.b || !e.target.closest) return;
   const hb = e.target.closest(".cb-host button[data-hc]");   // host chooses colour (White always moves first)
   if (hb) {
     if (preGame() && (typeof canAct !== "function" || canAct())) act({ pick: +hb.dataset.hc });
-    return;
-  }
-  const tb = e.target.closest(".cb3-ctl button");
-  if (tb) {
-    const a = tb.dataset.tilt;
-    if (a === "flat") setTilt(tilt > 4 ? 0 : TILT_DEFAULT);
-    else setTilt(tilt + (+a || 0));
     return;
   }
   const pk = e.target.closest(".cb-pick button[data-pp]");
@@ -740,15 +697,14 @@ const game = {
       ? seat === 0 && (typeof amHost !== "function" || amHost())
       : typeof canAct === "function" ? canAct() : true;
     const from = new Set(mine ? L.map(m => m.f) : []);
-    const last = S.last, tab = from.size ? Math.min(...from) : -1;
+    const tab = from.size ? Math.min(...from) : -1;
     const wk = kingSq(S.b, true), bk = kingSq(S.b, false);
     const wc = S.over && S.win >= 0 ? S.win ^ sw : -1;     // winning COLOUR (S.win is the winning seat)
-    let h = `<div class="cb3w"><div class="cb3${tilt <= 4 ? " flat-view" : ""}" style="--tilt:${tilt}deg"><div class="chess-board` + (S.over && S.win >= 0 ? " won" : "") + '" role="grid" aria-label="Chess board"' +
+    let h = '<div class="cb3w"><div class="cb3"><div class="chess-board' + (S.over && S.win >= 0 ? " won" : "") + '" role="grid" aria-label="Chess board"' +
       (S.over && S.win >= 0 ? ` style="--w:${wc === 0 ? "#e0a800" : "#4b3f72"}"` : "") + ">";
     for (let i = 0; i < 64; i++) {
       const r = i >> 3, c = i & 7, p = S.b[i];
       let cl = "sq " + ((r + c) % 2 ? "d" : "l");
-      if (last && (i === last.f || i === last.t)) cl += " lm";
       if (!S.over && S.chk && i === (w ? wk : bk)) cl += " chk";
       if (S.over && S.win >= 0) {
         if (i === (wc === 0 ? wk : bk)) cl += " champ";
@@ -765,10 +721,6 @@ const game = {
     }
     const status = S.over ? S.msg : pre ? "Host is choosing colours" :
       `${nm(S.t)} (${NMS[colOf(S)]}) ${S.chk ? "is in check!" : "to move"}${S.last ? " \u2013 last move " + SQN(S.last.f) + "\u2192" + SQN(S.last.t) : ""}`;
-    const ctl = '<div class="cb3-ctl" role="group" aria-label="Camera">' +
-      '<button type="button" data-tilt="-8" aria-label="Look more from above">\u2B06 Higher</button>' +
-      '<button type="button" data-tilt="flat" aria-label="Toggle flat view">2D / 3D</button>' +
-      '<button type="button" data-tilt="8" aria-label="Look more from the side">\u2B07 Lower</button></div>';
     const players = '<div class="chess-turns" role="group" aria-label="Players and turns">' +
       [0, 1].map(c => {
         const on = !S.over && !pre && colOf(S) === c;
@@ -781,7 +733,7 @@ const game = {
         `<button type="button" data-hc="0"><i class="w">${GL.K}</i>White</button><button type="button" data-hc="1"><i class="b">${GL.K}</i>Black</button>` +
         "</div><p>White always moves first.</p></div></div>"
       : '<div class="cb-host"><div><h3>Waiting for the host\u2026</h3><p>The host is choosing colours.</p></div></div>';
-    return [h + "</div></div><div class=\"cb3-tools\">" + ctl + players + "</div>" + ov + "</div>", status];
+    return [h + "</div></div><div class=\"cb3-tools\">" + players + "</div>" + ov + "</div>", status];
   },
   click() { /* input is handled by the delegated listener above (squares carry data-sq, not data-m) */ }
 };
