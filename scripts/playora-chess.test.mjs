@@ -63,6 +63,8 @@ test("legal-move targets stay visible without zooming", () => {
   assert.match(source, /\.chess-board \.sq\.tg::after,\.chess-board \.sq\.cap::after\{[^}]*border-radius:50%;z-index:1\}/);
   assert.doesNotMatch(source, /\.chess-board \.sq\.tg::after,\.chess-board \.sq\.cap::after\{[^}]*animation:/);
   assert.doesNotMatch(source, /\.chess-board \.sq\.lm|#room\.chess-game \.lm/);
+  assert.match(source, /#room\.chess-game \.chess-board \.sq\.mv\{box-shadow:none;animation:none;transform:none\}/);
+  assert.match(source, /#room\.chess-game \.chess-board \.sq\.sel\{outline:none\}/);
 });
 
 test("Chess shows White to move first and updates the player marker after each move", () => {
@@ -72,6 +74,7 @@ test("Chess shows White to move first and updates the player marker after each m
 
   let markup = chess.game.draw()[0];
   assert.match(markup, /class="chess-board"/);
+  assert.match(markup, /class="sq [^"]* mv"/);
   assert.doesNotMatch(markup, /\blm\b/);
   assert.match(markup, /class="chess-player active"/);
   assert.doesNotMatch(source, /perspective:|preserve-3d|data-tilt|cb3-ctl/);

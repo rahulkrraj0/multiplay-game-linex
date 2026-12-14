@@ -173,6 +173,8 @@ const CSS = `
 .chess-board .sq.l::before{background:linear-gradient(135deg,rgba(255,255,255,.16),transparent 48%,rgba(91,67,37,.08))}
 .chess-board .sq.d::before{background:linear-gradient(135deg,rgba(255,255,255,.12),transparent 48%,rgba(0,0,0,.17))}
 #room.chess-game .kc{background-image:radial-gradient(circle,rgba(230,40,40,.85) 0,rgba(230,40,40,.15) 70%)}
+#room.chess-game .chess-board .sq.mv{box-shadow:none;animation:none;transform:none}
+#room.chess-game .chess-board .sq.sel{outline:none}
 .chess-board .sq.sel::before{background:rgba(70,190,110,.55)}
 .chess-board .sq.chk::before{background:radial-gradient(circle,rgba(255,40,40,.9) 0,rgba(255,40,40,.4) 45%,transparent 72%);
   animation:cb-chk .8s ease-in-out infinite alternate}
